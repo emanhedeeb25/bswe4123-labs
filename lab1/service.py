@@ -19,3 +19,5 @@ def info(delay: float = 0.0):
         "host": socket.gethostname(),
         "server_time": datetime.now(timezone.utc).isoformat(),
     }
+
+
