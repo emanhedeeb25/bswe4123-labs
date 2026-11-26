@@ -1,4 +1,5 @@
-Lab Assignment 2: A Campus Room Booking Service
+Lab Assignment 2: First REST service
+
 Name:Eman Majed Hedeeb
 Univirsity ID: 120230612
 Instructor:Dr. Israa Ferwana
@@ -44,7 +45,7 @@ EXPERIMENT 3:Which operation are idempotent?
 
 ...................
 
-method    .  1s status      .   2nd status        .  state changed by 2nd call?
+method    .  1st status      .   2nd status        .  state changed by 2nd call?
           .                 .                     .        
 POST      .     201         .      409            .          No
 PUT       .     200         .      200            .          No
@@ -52,16 +53,16 @@ DELETE    .     204         .      404            .          No
 
 the status code may change even when the state does not
 1. Which method are idempotent?
-The three method are edempotent ,because sending the same request twice leaves the server in the same state as sending it once .
+The three method are idempotent ,because sending the same request twice leaves the server in the same state as sending it once .
 2. What if the serve generated a new id for every POST?
 the server could not tell that the second request is a repeat of the first ,so two identical POST would create two identical courses with different id . the second call would change the state , so POST would no longer be idempotent.
 3. Why is that dangerous for a payment?
-if payment replay as lost, the app does not know if the payment succeeds and sends it again ,and the customer charges twice .
+if payment replay is lost, the app does not know if the payment succeeds and sends it again ,and the customer charges twice .
 ........
 EXPERIMENT4: Where does the state live?
 1. what port 8001 answer,port 8000 after restart?
-Port 8001 answered 404 (not found),and after restart port 8000 the list of couses was empty[]
+Port 8001 answered 404 (not found),and after restart port 8000 the list of courses was empty[]
 {"detail":"Course BSWE4321 not found"}
 []
 2. Why the two copy not share the work....?
-The service keeps no session state about the client .but it keep the data itself inside the process . each copy has 2 separate data, so a request sent to a one copy give a different answer from the other stored .what is missing as a separate data tier :a shared database that all copies read and write , so any copy could answer any request.
+The service keeps no session state about the client .but it keep the data itself inside the process . each copy has two separate data, so a request sent to a one copy give a different answer from the other stored .what is missing as a separate data tier :a shared database that all copies read and write , so any copy could answer any request.
