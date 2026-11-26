@@ -1,0 +1,112 @@
+"""Lab Assignment 2 - Campus Room Booking Service."""
+from fastapi import FastAPI, HTTPException, Response
+from pydantic import BaseModel, Field, model_validator
+
+app = FastAPI(title="Campus Room Booking Service")
+
+
+class Room(BaseModel):
+    id: str = Field(min_length=2, examples=["B205"])
+    building: str = Field(min_length=1, examples=["Engineering"])
+    capacity: int = Field(ge=1, examples=[30])
+
+
+class Booking(BaseModel):
+    room_id: str
+    date: str = Field(examples=["2026-12-01"])
+    start_hour: int = Field(ge=8, le=20)
+    end_hour: int = Field(ge=8, le=20)
+    purpose: str = Field(min_length=1, examples=["Study group"])
+
+    @model_validator(mode="after")
+    def check_hours(self):
+        if self.end_hour <= self.start_hour:
+            raise ValueError("end_hour must be after start_hour")
+        return self
+
+
+rooms: dict[str, Room] = {}
+bookings: dict[str, Booking] = {}
+
+
+@app.post("/rooms", status_code=201)
+def create_room(room: Room) -> Room:
+   if room.id in rooms:
+     raise HTTPException(status_code=409,detail=f"Room {room.id} already exists")
+   rooms[room.id] = room
+   return room
+
+
+@app.get("/rooms")
+def list_rooms() -> list[Room]:
+   return list(rooms.values())
+
+
+@app.get("/rooms/{room_id}")
+def get_room(room_id: str) -> Room:
+   if room_id not in rooms:
+      raise HTTPException(status_code=404, detail=f"Room {room_id} not found")
+   return rooms[room_id]
+
+
+
+@app.put("/bookings/{booking_id}", status_code=201)
+def create_booking(booking_id: str, booking: Booking) -> Booking:
+
+    # Check if the booking ID already exists
+    if booking_id in bookings:
+        if bookings[booking_id] == booking:
+            return bookings[booking_id]
+        raise HTTPException(
+            status_code=409,
+            detail="Booking ID already exists with different data"
+        )
+
+    # Check if the room exists
+    if booking.room_id not in rooms:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Room {booking.room_id} not found"
+        )
+
+    # Check for overlapping bookings
+    for existing in bookings.values():
+        if (
+            existing.room_id == booking.room_id
+            and existing.date == booking.date
+            and booking.start_hour < existing.end_hour
+            and booking.end_hour > existing.start_hour
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="Booking overlaps with an existing booking"
+            )
+
+    # Save the booking
+    bookings[booking_id] = booking
+
+    return booking
+
+
+@app.get("/bookings/{booking_id}")
+def get_booking(booking_id: str) -> Booking:
+    if booking_id not in bookings:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Booking {booking_id} not found"
+        )
+
+    return bookings[booking_id]
+    
+
+@app.delete("/bookings/{booking_id}", status_code=204)
+def cancel_booking(booking_id: str) -> Response:
+    if booking_id not in bookings:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Booking {booking_id} not found"
+        )
+
+    del bookings[booking_id]
+
+    return Response(status_code=204)
