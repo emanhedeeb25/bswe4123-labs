@@ -37,6 +37,12 @@ class Booking(BaseModel):
 
 rooms: dict[str, Room] = {}
 bookings: dict[str, Booking] = {}
+for _room in [
+    Room(id="A101",building="Engineering",capacity=20),
+    Room(id="B205",building="Engineering",capacity=30),
+    Room(id="C301",building="Science",capacity=100),
+]:
+    rooms[_room.id]=_room
 
 
 @app.post("/rooms", status_code=201)

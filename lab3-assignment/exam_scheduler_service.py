@@ -49,26 +49,20 @@ async def send_request(method, url, json_data=None):
                     json=json_data
                 )
 
-                if response.status_code >= 500:
-                    if attempt == MAX_RETRIES:
-                        raise HTTPException(
-                            status_code=503,
-                            detail="Room Booking Service is unavailable"
-                        )
-
-                    await asyncio.sleep(0.5 * (2 ** attempt))
-                    continue
-
-                return response
-
-            except httpx.RequestError:
-                if attempt == MAX_RETRIES:
+                if response.status_code < 500:
+                    return response
+                    reason= f"status{response.status_code}"
+            
+            except httpx.RequestError as e:
+                reason=type(e).__name__
+            if attempt == MAX_RETRIES:
                     raise HTTPException(
                         status_code=503,
                         detail="Room Booking Service is unavailable"
                     )
-
-                await asyncio.sleep(0.5 * (2 ** attempt))
+            wait=0.5 * (2 ** attempt)
+            print(f"{method} {url}:{reason},retry {attempt+1}/{MAX_RETRIES} in {wait}s")
+            await asyncio.sleep(wait)
 
 
 def create_booking_data(exam, room_id):
