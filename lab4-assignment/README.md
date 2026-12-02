@@ -84,12 +84,36 @@ I created a Python script called `test_lab4.py` to send 50 requests automaticall
 run the script using:```python test_lab4.py```
 
 The first execution returned the following results:
+POST /exams requests: 60
+status codes: {201: 57, 502: 3}
+succeeded on the first attempt of every call: 15
+succeeded only after at least one retry:      42
+retry lines in total: 89
 
-| Measurement | Result |
-| Total requests | 50 |
-| Connection errors | 50 |
-| Successful requests | 0 |
+POST /exams response time: p50 1360.3 ms, p95 5344.9 ms
 
-This showed that the test script could not establish a connection to the service during that execution.
+Trail of request 1a2e12a165c5 (5 retries, then 201):
+2026-12-02T17:09:40.705  bookings        ERROR    unhandled error                    {'error': 'RuntimeError: simulated bug in the Room Booking Service'}
+2026-12-02T17:09:40.706  bookings        INFO     request                            {'method': 'GET', 'path': '/bookings/EX1033', 'status': 500, 'duration_ms': 0.7}
+2026-12-02T17:09:40.708  exam_scheduler  WARNING  retrying room booking service      {'method': 'GET', 'url': 'http://127.0.0.1:8000/bookings/EX1033', 'attempt': 1, 'max_retries': 3, 'reason': 'status 500', 'wait_s': 0.5}
+2026-12-02T17:09:41.236  bookings        ERROR    unhandled error                    {'error': 'RuntimeError: simulated bug in the Room Booking Service'}
+2026-12-02T17:09:41.245  bookings        INFO     request                            {'method': 'GET', 'path': '/bookings/EX1033', 'status': 500, 'duration_ms': 10.3}
+2026-12-02T17:09:41.262  exam_scheduler  WARNING  retrying room booking service      {'method': 'GET', 'url': 'http://127.0.0.1:8000/bookings/EX1033', 'attempt': 2, 'max_retries': 3, 'reason': 'status 500', 'wait_s': 1.0}
+2026-12-02T17:09:42.277  bookings        ERROR    unhandled error                    {'error': 'RuntimeError: simulated bug in the Room Booking Service'}
+2026-12-02T17:09:42.278  bookings        INFO     request                            {'method': 'GET', 'path': '/bookings/EX1033', 'status': 500, 'duration_ms': 1.2}
+2026-12-02T17:09:42.282  exam_scheduler  WARNING  retrying room booking service      {'method': 'GET', 'url': 'http://127.0.0.1:8000/bookings/EX1033', 'attempt': 3, 'max_retries': 3, 'reason': 'status 500', 'wait_s': 2.0}
+2026-12-02T17:09:44.294  bookings        INFO     request                            {'method': 'GET', 'path': '/bookings/EX1033', 'status': 404, 'duration_ms': 2.5}
+2026-12-02T17:09:44.574  bookings        ERROR    unhandled error                    {'error': 'RuntimeError: simulated bug in the Room Booking Service'}
+2026-12-02T17:09:44.574  bookings        INFO     request                            {'method': 'GET', 'path': '/rooms', 'status': 500, 'duration_ms': 0.7}
+2026-12-02T17:09:44.576  exam_scheduler  WARNING  retrying room booking service      {'method': 'GET', 'url': 'http://127.0.0.1:8000/rooms', 'attempt': 1, 'max_retries': 3, 'reason': 'status 500', 'wait_s': 0.5}
+2026-12-02T17:09:45.089  bookings        INFO     request                            {'method': 'GET', 'path': '/rooms', 'status': 200, 'duration_ms': 2.7}
+2026-12-02T17:09:45.372  bookings        ERROR    unhandled error                    {'error': 'RuntimeError: simulated bug in the Room Booking Service'}
+2026-12-02T17:09:45.372  bookings        INFO     request                            {'method': 'PUT', 'path': '/bookings/EX1033', 'status': 500, 'duration_ms': 0.7}
+2026-12-02T17:09:45.374  exam_scheduler  WARNING  retrying room booking service      {'method': 'PUT', 'url': 'http://127.0.0.1:8000/bookings/EX1033', 'attempt': 1, 'max_retries': 3, 'reason': 'status 500', 'wait_s': 0.5}
+2026-12-02T17:09:45.882  bookings        INFO     booking created                    {'booking_id': 'EX1033', 'room_id': 'C301', 'date': '2027-01-05'}
+2026-12-02T17:09:45.884  bookings        INFO     request                            {'method': 'PUT', 'path': '/bookings/EX1033', 'status': 201, 'duration_ms': 3.4}
+2026-12-02T17:09:45.887  exam_scheduler  INFO     exam booked                        {'exam_id': 'EX1033', 'room_id': 'C301'}
+2026-12-02T17:09:45.888  exam_scheduler  INFO     request                            {'method': 'POST', 'path': '/exams', 'status': 201, 'duration_ms': 5444.8}
+**This showed that the test script could not establish a connection to the service during that execution.**
 
 
