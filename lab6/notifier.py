@@ -20,11 +20,19 @@ FAIL_RATE = float(os.getenv("NOTIFY_FAIL_RATE", "0"))
 MAX_ATTEMPTS = int(os.getenv("MAX_ATTEMPTS", "3"))
 CRASH_AFTER = int(os.getenv("CRASH_AFTER_SEND", "0"))
 OUTBOX = "outbox.log"                # every "sent" email is written here, by every worker
+SENT_IDS = "sent_ids.txt"             # ids of the messages already handled
 sent_count = 0
 class TemporaryError(Exception):
     """The mail server did not answer this time; trying again later may work."""
 def say(text: str) -> None:
     print(f"{datetime.now():%H:%M:%S} [{WORKER}] {text}", flush=True)
+def already_sent(message_id: str) -> bool:
+    if not os.path.exists(SENT_IDS):
+        return False
+    with open(SENT_IDS, encoding="utf-8") as f:
+        return message_id in f.read().split()
+
+
 def send_email(event: dict) -> None:
     global sent_count
     time.sleep(DELAY)
@@ -33,6 +41,8 @@ def send_email(event: dict) -> None:
     with open(OUTBOX, "a", encoding="utf-8") as f:
         f.write(f"{datetime.now():%H:%M:%S} {WORKER} {event['message_id']} "
                 f"to {event['student_id']}: enrolled in {event['course_code']}\n")
+    with open(SENT_IDS, "a", encoding="utf-8") as f:
+        f.write(event["message_id"] + "\n")
     sent_count += 1
     if sent_count == CRASH_AFTER:
         say("CRASH after sending, before the ack")
@@ -45,6 +55,10 @@ def handle(ch, method, props, body):
     except (ValueError, KeyError, TypeError):
         say(f"POISON message, moved to {QUEUE}.dead: {body[:60]!r}")
         ch.basic_nack(method.delivery_tag, requeue=False)        # straight to the dead-letter queue
+        return
+    if already_sent(event["message_id"]):
+        say(f"duplicate {event['message_id'][:8]}, already sent: ack and skip")
+        ch.basic_ack(method.delivery_tag)
         return
     try:
         send_email(event)
