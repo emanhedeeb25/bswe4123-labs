@@ -10,6 +10,7 @@ import httpx
 from fastapi import FastAPI, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
+from messaging import publish
 from observability import request_id, setup
 
 COURSES_URL = os.getenv("COURSES_URL", "http://localhost:8001")
@@ -98,6 +99,13 @@ def enroll(request: EnrollmentRequest, response: Response,
         saved_replies[idempotency_key] = {"fingerprint": fingerprint, "body": body}
     log.info("student enrolled", extra={"fields": {"student_id": request.student_id,
                                                    "code": request.course_code, "key": idempotency_key}})
+    try:  # tell other services, without waiting for them
+        mid = publish("enrollment.created", {"student_id": request.student_id,
+                                             "course_code": request.course_code,
+                                             "request_id": request_id()})
+        log.info("event published", extra={"fields": {"message_id": mid}})
+    except Exception as error:  # the broker is down: the enrollment is saved anyway
+        log.error("event NOT published", extra={"fields": {"error": type(error).__name__}})
     return body
 
 
