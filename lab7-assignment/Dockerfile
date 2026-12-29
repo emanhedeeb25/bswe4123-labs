@@ -5,14 +5,14 @@ FROM ${BASE}
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WORKDIR /app
 
-# A normal user. /data is the only folder it can write to.
+
 RUN useradd --system --uid 10001 app && mkdir /data && chown app /data
 
-# Libraries first: this layer is rebuilt only when requirements.txt changes.
+
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Code last: a changed .py file rebuilds only from here.
+
 COPY *.py exams30.csv ./
 
 USER 10001

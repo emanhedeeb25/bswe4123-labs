@@ -45,7 +45,7 @@ if wanted:
     show_trail(wanted)
     sys.exit()
 
-# 1. One row per (service, method, path): how long each service says the request took.
+
 groups = defaultdict(list)
 for e in lines:
     if e["message"] == "request" and "duration_ms" in e:
@@ -57,7 +57,7 @@ for (service, method, path), times in sorted(groups.items()):
     p50, p95 = percentiles(times)
     print(f"{service:<16}{method + ' ' + path:<26}{len(times):>6}{p50:>11.1f}{p95:>11.1f}")
 
-#  What the client saw for POST /exams.
+
 client_posts = [e for e in lines if e["service"] == "client" and e["message"] == "request"
                 and e["method"] == "POST" and e["path"] == "/exams"]
 failed = [e for e in lines if e["service"] == "client" and e["message"] == "operation failed"]
@@ -68,13 +68,13 @@ retried = Counter(e["request_id"] for e in lines
                   if e["service"] == "client" and e["message"] == "attempt failed")
 print(f"operations with at least one failed attempt: {len(retried)}")
 
-#  no exam may have two bookings.
+
 created = Counter(e["booking_id"] for e in lines
                   if e["service"] == "bookings" and e["message"] == "booking created")
 doubles = {k: v for k, v in created.items() if v > 1}
 print(f"\nbookings created: {len(created)} exams; exams booked more than once: {len(doubles)} {doubles or ''}")
 
-# an operation whose first attempt failed but that ended with an answer.
+
 answered = {e["request_id"]: e for e in client_posts}
 example = next((rid for rid in retried if rid in answered), None)
 if example:

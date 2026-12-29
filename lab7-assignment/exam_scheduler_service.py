@@ -30,12 +30,12 @@ async def lose_first_reply(request: Request, call_next):
     return response
 
 
-log = setup(app, "exam_scheduler")   # added after the middleware above, so it wraps it
+log = setup(app, "exam_scheduler")   
 ROOM_BOOKING_URL = os.getenv("ROOM_BOOKING_URL", "http://127.0.0.1:8000")
 TIMEOUT = float(os.getenv("TIMEOUT", "2"))
 MAX_RETRIES = int(os.getenv("MAX_RETRIES", "3"))
 scheduled_exams = {}
-saved_replies: dict[str, dict] = {}   # Idempotency-Key -> fingerprint of the body + the first answer
+saved_replies: dict[str, dict] = {}   
 class Exam(BaseModel):
     id: str = Field(pattern=r"^EX\d{4}$", examples=["EX0001"])
     course_code: str = Field(pattern=r"^[A-Z]{4}\d{4}$", examples=["BSWE4123"])
@@ -74,7 +74,7 @@ async def rabbitmq_is_up() -> bool:
 
 
 async def check(probe) -> str:
-    try:        # the limit covers the name lookup too: a stopped container has no name
+    try:        
         return "up" if await asyncio.wait_for(probe(), timeout=1.5) else "down"
     except Exception:
         return "down"
@@ -205,7 +205,7 @@ async def create_exam(exam: Exam, response: Response, background: BackgroundTask
                 "booked_room": room,
                 "booking": booked.json(),
             }
-            if idempotency_key:             # only successful results are saved
+            if idempotency_key:            
                 saved_replies[idempotency_key] = {"fingerprint": fingerprint, "body": body}
             background.add_task(publish_exam_scheduled, {
                 "message_id": uuid.uuid4().hex, "request_id": request_id(),

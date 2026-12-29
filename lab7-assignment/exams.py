@@ -36,10 +36,10 @@ def log(level: str, message: str, rid: str, **fields):
 def call(method: str, url: str, body: dict | None = None, key: str | None = None):
     """Send one operation. Retry only when repeating it is safe. Returns (reply or None, request id).
     Safe = GET/PUT/DELETE are idempotent by definition; POST only when it carries an Idempotency-Key."""
-    rid = uuid.uuid4().hex[:12]                 # one id for the operation, the same on every attempt
+    rid = uuid.uuid4().hex[:12]                
     headers = {"X-Request-ID": rid}
     if key:
-        headers["Idempotency-Key"] = key        # the same key on every attempt
+        headers["Idempotency-Key"] = key        
     safe = method in ("GET", "PUT", "DELETE") or key is not None
     attempts = RETRIES if safe else 1
     path = "/" + url.split("//", 1)[1].split("/", 1)[1]
@@ -47,7 +47,7 @@ def call(method: str, url: str, body: dict | None = None, key: str | None = None
     for attempt in range(1, attempts + 1):
         try:
             reply = httpx.request(method, url, json=body, headers=headers, timeout=TIMEOUT)
-            if reply.status_code < 500:         # a definite answer: success, or 4xx
+            if reply.status_code < 500:         
                 log("INFO", "request", rid, method=method, path=path, status=reply.status_code,
                     attempts=attempt, replayed=reply.headers.get("Idempotent-Replayed") == "true",
                     duration_ms=round((time.perf_counter() - start) * 1000, 1))
@@ -61,7 +61,7 @@ def call(method: str, url: str, body: dict | None = None, key: str | None = None
             reason = type(e).__name__
         log("WARNING", "attempt failed", rid, attempt=attempt, reason=reason)
         if attempt < attempts:
-            time.sleep(0.5 * 2 ** (attempt - 1))    # 0.5 s, 1 s, 2 s ...
+            time.sleep(0.5 * 2 ** (attempt - 1))    
     log("ERROR", "operation failed", rid, method=method, path=path, attempts=attempts,
         duration_ms=round((time.perf_counter() - start) * 1000, 1))
     return None, rid

@@ -10,7 +10,7 @@ from messaging import BACKOFF_MS, QUEUES, connect, declare
 from observability import get_logger
 
 MAX_ATTEMPTS = 3
-MAX_WAIT_S = 30       # the longest pause between two connection attempts
+MAX_WAIT_S = 30       
 REQUIRED = {"message_id": str, "exam_id": str, "course_code": str, "day": str,
             "start_hour": int, "end_hour": int, "room_id": str}
 
@@ -67,13 +67,13 @@ def run(queue: str, worker: str, work) -> None:
         say(20, "handled" if done else "duplicate skipped", **ids)
         ch.basic_ack(method.delivery_tag)       
 
-    def stop(signum, frame):        # "docker compose stop" sends SIGTERM
+    def stop(signum, frame):        
         raise KeyboardInterrupt
 
     signal.signal(signal.SIGTERM, stop)
     wait = 1
     try:
-        while True:                 # connect; if the broker goes away, wait and try again
+        while True:                 
             try:
                 with connect() as conn:
                     ch = conn.channel()

@@ -31,7 +31,7 @@ class JsonFormatter(logging.Formatter):
             "request_id": request_id(),
             "message": record.getMessage(),
         }
-        entry.update(getattr(record, "fields", {}))       # extra key-value pairs, if any
+        entry.update(getattr(record, "fields", {}))       
         if record.exc_info:
             kind, error = record.exc_info[0], record.exc_info[1]
             entry["error"] = f"{kind.__name__}: {(str(error).splitlines() or [''])[0]}"
@@ -40,7 +40,7 @@ def get_logger(service: str) -> logging.Logger:
     logger = logging.getLogger(service)
     logger.handlers.clear()
     handlers = [logging.StreamHandler(sys.stdout)]
-    if os.getenv("LOG_FILE"):                              # optional: also write to a file
+    if os.getenv("LOG_FILE"):                              
         handlers.append(logging.FileHandler(os.environ["LOG_FILE"], encoding="utf-8"))
     for handler in handlers:
         handler.setFormatter(JsonFormatter(service))
@@ -58,7 +58,7 @@ def setup(app: FastAPI, service: str) -> logging.Logger:
     log = get_logger(service)
     @app.middleware("http")
     async def request_context(request: Request, call_next):
-        rid = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:12]   # reuse the caller's id
+        rid = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:12]   
         token = _request_id.set(rid)
         start = time.perf_counter()
         try:

@@ -8,7 +8,7 @@ from contextlib import closing
 
 from consumer import TemporaryError, run
 
-# in a container every process has PID 1, so the container's host name tells copies apart
+
 WORKER = "notifier-" + (os.getenv("WORKER") or socket.gethostname())
 DELAY = float(os.getenv("NOTIFY_DELAY", "0.5"))
 FAIL_RATE = float(os.getenv("NOTIFY_FAIL_RATE", "0"))
