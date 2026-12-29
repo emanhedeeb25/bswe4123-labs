@@ -6,10 +6,12 @@ import datetime as dt
 import hashlib
 import os
 import uuid
+from urllib.parse import urlsplit
 import httpx
 from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
-from messaging import publish
+from messaging import RABBIT_URL, publish
 from observability import request_id, setup
 app = FastAPI(title="Exam Scheduler Service")
 LOSE_FIRST_REPLY = os.getenv("LOSE_FIRST_REPLY") == "1"   
@@ -58,6 +60,43 @@ class Exam(BaseModel):
         if start is not None and value <= start:
             raise ValueError("end_hour must be after start_hour")
         return value
+async def bookings_is_up() -> bool:
+    async with httpx.AsyncClient(timeout=1) as client:
+        reply = await client.get(f"{ROOM_BOOKING_URL}/health/ready")
+        return reply.status_code == 200
+
+
+async def rabbitmq_is_up() -> bool:
+    url = urlsplit(RABBIT_URL)
+    _, writer = await asyncio.open_connection(url.hostname, url.port or 5672)
+    writer.close()
+    return True
+
+
+async def check(probe) -> str:
+    try:        # the limit covers the name lookup too: a stopped container has no name
+        return "up" if await asyncio.wait_for(probe(), timeout=1.5) else "down"
+    except Exception:
+        return "down"
+
+
+@app.get("/health/live")
+def live():
+    """The process runs. It never looks at other services."""
+    return {"status": "alive"}
+
+
+@app.get("/health/ready")
+async def ready():
+    """Not ready without the Room Booking Service. Without RabbitMQ exams can still be
+    booked (their events are not published), so that is only "degraded"."""
+    bookings, rabbitmq = await asyncio.gather(check(bookings_is_up), check(rabbitmq_is_up))
+    status = "not ready" if bookings == "down" else "degraded" if rabbitmq == "down" else "ready"
+    return JSONResponse({"status": status,
+                         "checks": {"room_booking": bookings, "rabbitmq": rabbitmq}},
+                        status_code=503 if bookings == "down" else 200)
+
+
 @app.get("/config")
 def get_config():
     return {

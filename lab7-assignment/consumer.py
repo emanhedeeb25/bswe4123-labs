@@ -1,6 +1,8 @@
 """The reliability rules, written once for both consumers."""
 import json
 import os
+import signal
+import time
 
 import pika
 
@@ -8,6 +10,7 @@ from messaging import BACKOFF_MS, QUEUES, connect, declare
 from observability import get_logger
 
 MAX_ATTEMPTS = 3
+MAX_WAIT_S = 30       # the longest pause between two connection attempts
 REQUIRED = {"message_id": str, "exam_id": str, "course_code": str, "day": str,
             "start_hour": int, "end_hour": int, "room_id": str}
 
@@ -64,14 +67,26 @@ def run(queue: str, worker: str, work) -> None:
         say(20, "handled" if done else "duplicate skipped", **ids)
         ch.basic_ack(method.delivery_tag)       
 
-    with connect() as conn:
-        ch = conn.channel()
-        declare(ch, queue, QUEUES[queue])
-        ch.confirm_delivery()
-        ch.basic_qos(prefetch_count=1)
-        ch.basic_consume(queue, handle)
-        say(20, "waiting", queue=queue, pid=os.getpid())
-        try:
-            ch.start_consuming()
-        except KeyboardInterrupt:
-            say(20, "stopped")
+    def stop(signum, frame):        # "docker compose stop" sends SIGTERM
+        raise KeyboardInterrupt
+
+    signal.signal(signal.SIGTERM, stop)
+    wait = 1
+    try:
+        while True:                 # connect; if the broker goes away, wait and try again
+            try:
+                with connect() as conn:
+                    ch = conn.channel()
+                    declare(ch, queue, QUEUES[queue])
+                    ch.confirm_delivery()
+                    ch.basic_qos(prefetch_count=1)
+                    ch.basic_consume(queue, handle)
+                    say(20, "waiting", queue=queue, pid=os.getpid())
+                    wait = 1
+                    ch.start_consuming()
+            except (pika.exceptions.AMQPError, OSError) as error:
+                say(30, "no broker, will reconnect", reason=type(error).__name__, wait_s=wait)
+                time.sleep(wait)
+                wait = min(wait * 2, MAX_WAIT_S)
+    except KeyboardInterrupt:
+        say(20, "stopped")

@@ -1,0 +1,103 @@
+name: exam-system
+
+x-app: &app                      # what our own containers share
+  image: exam-system:latest
+  restart: unless-stopped
+
+x-rabbit-url: &rabbit-url
+  RABBIT_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASS}@rabbitmq:5672/%2F
+
+x-http-check: &http-check
+  interval: 5s
+  timeout: 4s
+  retries: 3
+  start_period: 10s
+
+services:
+  rabbitmq:
+    image: ${RABBITMQ_IMAGE:-rabbitmq:3.13-management}
+    hostname: rabbitmq           # its data folder is named after the host: keep it fixed
+    user: rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS}
+    ports:
+      - "${RABBITMQ_UI_PORT}:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  room-booking:
+    <<: *app
+    build:                       # built once; the other services reuse the image
+      context: .
+      args:
+        BASE: ${PYTHON_BASE:-python:3.12-slim}
+    command: ["uvicorn", "bookings_service:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+    healthcheck:
+      <<: *http-check
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"]
+
+  exam-scheduler:
+    <<: *app
+    environment:
+      <<: *rabbit-url
+      ROOM_BOOKING_URL: http://room-booking:8000
+      TIMEOUT: ${TIMEOUT}
+      MAX_RETRIES: ${MAX_RETRIES}
+    ports:
+      - "${SCHEDULER_PORT}:8001"
+    depends_on:
+      room-booking:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      <<: *http-check
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8001/health/ready', timeout=3)"]
+
+  notifier:                      # no container_name and no ports, so it can be scaled
+    <<: *app
+    working_dir: /data
+    command: ["python", "/app/notifier.py"]
+    environment:
+      <<: *rabbit-url
+      NOTIFY_DELAY: ${NOTIFY_DELAY}
+      NOTIFY_FAIL_RATE: ${NOTIFY_FAIL_RATE}
+    volumes:
+      - notifier-data:/data      # all copies share notifier.db and outbox.log
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  timetable:                     # run ONE copy
+    <<: *app
+    working_dir: /data
+    command: ["python", "/app/timetable.py"]
+    environment: *rabbit-url
+    volumes:
+      - timetable-data:/data
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  client:                        # not started by "up": docker compose run --rm client ...
+    image: exam-system:latest
+    profiles: ["tools"]
+    entrypoint: ["python", "/app/exams.py"]
+    environment:
+      EXAMS_SCHEDULER_URL: http://exam-scheduler:8001
+      EXAMS_BOOKINGS_URL: http://room-booking:8000
+      EXAMS_LOG_FILE: /tmp/client.log
+      EXAMS_TIMEOUT: "10"
+
+volumes:
+  rabbitmq-data:
+  notifier-data:
+  timetable-data:

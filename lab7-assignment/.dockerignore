@@ -1,0 +1,13 @@
+# Send nothing, then allow only what the image needs.
+*
+!requirements.txt
+!bookings_service.py
+!exam_scheduler_service.py
+!messaging.py
+!consumer.py
+!notifier.py
+!timetable.py
+!observability.py
+!exams.py
+!peek_dead.py
+!exams30.csv

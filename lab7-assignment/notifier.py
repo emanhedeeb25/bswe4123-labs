@@ -1,13 +1,15 @@
 """Emails the students of a course (a line in outbox.log).   WORKER=A python notifier.py"""
 import os
 import random
+import socket
 import sqlite3
 import time
 from contextlib import closing
 
 from consumer import TemporaryError, run
 
-WORKER = "notifier-" + os.getenv("WORKER", str(os.getpid()))
+# in a container every process has PID 1, so the container's host name tells copies apart
+WORKER = "notifier-" + (os.getenv("WORKER") or socket.gethostname())
 DELAY = float(os.getenv("NOTIFY_DELAY", "0.5"))
 FAIL_RATE = float(os.getenv("NOTIFY_FAIL_RATE", "0"))
 OUTBOX = "outbox.log"

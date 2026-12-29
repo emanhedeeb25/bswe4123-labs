@@ -53,6 +53,18 @@ for _room in [
     Room(id="C301", building="Science", capacity=100),
 ]:
     rooms[_room.id] = _room
+@app.get("/health/live")
+def live():
+    """The process runs and answers."""
+    return {"status": "alive"}
+
+
+@app.get("/health/ready")
+def ready():
+    """Everything is in memory, so there is nothing else to wait for."""
+    return {"status": "ready", "rooms": len(rooms)}
+
+
 @app.post("/rooms", status_code=201)
 def create_room(room: Room) -> Room:
     if room.id in rooms:
