@@ -1,5 +1,5 @@
 # One image for both services and both consumers; compose.yaml picks the command.
-ARG BASE=python:3.12-slim
+ARG BASE=python:3.13-slim
 FROM ${BASE}
 
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1

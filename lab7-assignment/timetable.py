@@ -30,3 +30,4 @@ def add_exam(event, say) -> bool:
 
 if __name__ == "__main__":
     run("exam.timetable", "timetable", add_exam)
+
